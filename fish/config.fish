@@ -58,6 +58,9 @@ abbr lns "dotlink status"
 # Neovim
 abbr n nvim
 
+# Rex
+abbr rxsr rename_session
+
 #
 # Applications
 #
