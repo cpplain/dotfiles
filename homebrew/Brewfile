@@ -76,6 +76,7 @@ cask "font-sf-mono"
 cask "font-symbols-only-nerd-font"
 cask "ghostty"
 cask "powerphotos" if personal
+cask "rex-app"
 cask "sf-symbols" if personal
 
 # Mac App Store
