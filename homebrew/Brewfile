@@ -23,8 +23,8 @@ brew "mas"
 brew "protobuf" unless personal
 brew "ripgrep"
 brew "sqlite"
-brew "hashicorp/tap/terraform" unless personal
-brew "terragrunt" unless personal
+brew "hashicorp/tap/terraform", pin: true unless personal
+brew "terragrunt", pin: true unless personal
 brew "tree"
 brew "tree-sitter-cli"
 brew "wget"
