@@ -75,6 +75,7 @@ cask "font-jetbrains-mono"
 cask "font-sf-mono"
 cask "font-symbols-only-nerd-font"
 cask "ghostty"
+cask "grok-build" if personal
 cask "powerphotos" if personal
 cask "rex-app"
 cask "sf-symbols" if personal
