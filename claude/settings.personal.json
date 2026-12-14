@@ -13,7 +13,7 @@
   },
   "permissions": {
     "allow": ["WebSearch"],
-    "deny": ["AskUserQuestion"],
+    "deny": [],
     "defaultMode": "auto"
   },
   "model": "opus",
