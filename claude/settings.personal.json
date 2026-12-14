@@ -2,6 +2,7 @@
   "env": {
     "CLAUDE_CODE_DISABLE_1M_CONTEXT": "1",
     "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1",
+    "CLAUDE_CODE_PLUGIN_DIRS": "/Users/christopherplain/git/dotfiles/plugins",
     "DISABLE_AUTOUPDATER": "1",
     "ENABLE_LSP_TOOL": "1",
     "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
@@ -45,21 +46,33 @@
     "artifact-diagramming": "name-only",
     "workflow-authoring": "name-only"
   },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/link-xcode-plugin.sh",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
   "statusLine": {
     "type": "command",
     "command": "~/.claude/statusline.sh"
   },
   "enabledPlugins": {
-    "lsp-config@my-plugins": true,
-    "cloudflare@cloudflare": false
+    "cloudflare@cloudflare": false,
+    "xcode-integration@inline": false
   },
   "extraKnownMarketplaces": {
-    "my-plugins": {
-      "source": {
-        "source": "directory",
-        "path": "/Users/christopherplain/git/dotfiles/plugins"
-      }
-    },
     "cloudflare": {
       "source": {
         "source": "github",
@@ -70,18 +83,5 @@
   "effortLevel": "medium",
   "plansDirectory": ".claude/plans",
   "skipDangerousModePermissionPrompt": true,
-  "theme": "auto",
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
-            "timeout": 5
-          }
-        ]
-      }
-    ]
-  }
+  "theme": "auto"
 }
