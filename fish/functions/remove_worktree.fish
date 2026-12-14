@@ -4,23 +4,25 @@ function remove_worktree --description "Remove a git worktree"
         return 1
     end
 
-    if set -q _flag_help; or test (count $argv) -eq 0
-        echo "Usage: remove_worktree [--repo|-r <path>] <worktree-name-or-path>"
+    if set -q _flag_help
+        echo "Usage: remove_worktree [--repo|-r <path>] [worktree-name-or-path]"
+        echo "With no worktree given, pick one with fzf."
         echo "Examples:"
+        echo "  remove_worktree"
         echo "  remove_worktree feature/new-widget"
         echo "  remove_worktree ~/git/myrepo/.worktrees/feature/new-widget"
         echo "  remove_worktree --repo ~/git/work/myrepo feature/new-widget"
         return 1
     end
 
-    set query $argv[1]
-    if test -d $query
+    set query "$argv[1]"
+    if test -n "$query"; and test -d $query
         set query (path resolve $query)
     end
 
     if set -q _flag_repo
         set lookup $_flag_repo
-    else if test -d $query
+    else if test -n "$query"; and test -d $query
         set lookup $query
     else
         set lookup .
@@ -30,7 +32,7 @@ function remove_worktree --description "Remove a git worktree"
     or begin
         if set -q _flag_repo
             echo "Error: Not a git repository: $_flag_repo"
-        else if test -d $query
+        else if test -n "$query"; and test -d $query
             echo "Error: Not a git worktree: $query"
         else
             echo "Error: Not in a git repository"
@@ -46,6 +48,7 @@ function remove_worktree --description "Remove a git worktree"
     set -l matches
     set main_worktree ""
     set -l available
+    set -l candidates
 
     for line in (git -C $repo_root worktree list --porcelain | grep "^worktree ")
         set path (string replace "worktree " "" $line)
@@ -55,11 +58,16 @@ function remove_worktree --description "Remove a git worktree"
         end
 
         if test "$path" != "$main_worktree"
+            set -a candidates $path
             if string match -q -- "$prefix*" $path
                 set -a available (string replace -- $prefix "" $path)
             else
                 set -a available $path
             end
+        end
+
+        if test -z "$query"
+            continue
         end
 
         if test "$path" = "$query"; or string match -q -- "*/$query" $path
@@ -70,6 +78,16 @@ function remove_worktree --description "Remove a git worktree"
     if test -z "$main_worktree"
         echo "Error: Could not find main worktree"
         return 1
+    end
+
+    if test -z "$query"
+        if test (count $candidates) -eq 0
+            echo "Error: No worktrees to remove"
+            return 1
+        end
+        set -l picked (printf '%s\n' $candidates | fzf --height 40% --reverse --prompt "remove> ")
+        or return 1
+        set matches $picked
     end
 
     if test (count $matches) -eq 0
