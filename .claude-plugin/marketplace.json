@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "lsp-config",
-      "source": "./lsp-config"
+      "source": "plugins/lsp-config"
     }
   ]
 }
