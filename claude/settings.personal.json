@@ -54,11 +54,6 @@
             "type": "command",
             "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
             "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/link-xcode-plugin.sh",
-            "timeout": 15
           }
         ]
       }
@@ -69,8 +64,7 @@
     "command": "~/.claude/statusline.sh"
   },
   "enabledPlugins": {
-    "cloudflare@cloudflare": false,
-    "xcode-integration@inline": false
+    "cloudflare@cloudflare": false
   },
   "extraKnownMarketplaces": {
     "cloudflare": {
