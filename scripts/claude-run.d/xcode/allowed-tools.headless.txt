@@ -1,0 +1,27 @@
+# Additional tools allowed for headless xcode runs (paired with disallowed-tools.txt).
+# git push is intentionally not allowed: Claude commits locally on agent/<run-id>, and bots
+# handle git push after review.
+Read
+Edit
+Write
+Glob
+Grep
+Skill
+Bash(git status*)
+Bash(git diff*)
+Bash(git log*)
+Bash(git add*)
+Bash(git commit*)
+Bash(git switch*)
+Bash(git checkout -b*)
+Bash(git branch*)
+Bash(git fetch*)
+Bash(xcrun simctl list*)
+Bash(xcrun simctl boot*)
+Bash(xcrun simctl bootstatus*)
+Bash(xcrun simctl install*)
+Bash(xcrun simctl launch*)
+Bash(xcrun simctl openurl *)
+Bash(xcrun simctl terminate*)
+Bash(xcrun simctl ui *)
+Bash(xcrun simctl io * screenshot*)

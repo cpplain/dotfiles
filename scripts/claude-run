@@ -1,0 +1,128 @@
+#!/bin/bash
+# claude-run: run headless Claude Code in an existing directory under ~/git/_agents/.
+set -euo pipefail
+unset CDPATH
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
+
+CLAUDE_BIN="${HOME}/.local/bin/claude"
+
+usage() {
+  cat <<'EOF'
+usage: claude-run --track general|xcode [--dir <path>] [--resume <session-id>] [--prompt <text>]
+--dir defaults to the current directory and must be inside ~/git/_agents/.
+The prompt is read from stdin when --prompt is omitted.
+EOF
+}
+
+die() { echo "claude-run: $*" >&2; exit 1; }
+
+# Resolve claude-run.d beside this script, following symlinks (no GNU readlink -f).
+src="${BASH_SOURCE[0]:-$0}"
+while [ -L "$src" ]; do
+  dir="$(cd -P "$(dirname "$src")" && pwd)"
+  src="$(readlink "$src")"
+  case "$src" in /*) ;; *) src="$dir/$src" ;; esac
+done
+CONFIG_DIR="$(cd -P "$(dirname "$src")" && pwd)/claude-run.d"
+[ -d "$CONFIG_DIR" ] || die "config dir not found: $CONFIG_DIR"
+
+# Append non-empty, non-comment lines of file $1 to the array named $2.
+read_list() {
+  local line
+  [ -f "$1" ] || die "missing tool list: $1"
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    case "$line" in '' | '#'*) continue ;; esac
+    line="${line//\{RUN_ID\}/$RUN_ID}"
+    eval "$2[\${#$2[@]}]=\$line"
+  done <"$1"
+}
+
+# --- Parse arguments ---
+TRACK="" DIR="$PWD" SESSION_ID="" PROMPT="" HAVE_PROMPT=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h | --help) usage; exit 0 ;;
+    --track | --dir | --resume | --prompt) [ $# -ge 2 ] || die "$1 requires a value" ;;
+    *) usage >&2; die "unknown argument: $1" ;;
+  esac
+  case "$1" in
+    --track) TRACK="$2" ;;
+    --dir) DIR="$2" ;;
+    --resume) SESSION_ID="$2" ;;
+    --prompt) PROMPT="$2"; HAVE_PROMPT=1 ;;
+  esac
+  shift 2
+done
+case "$TRACK" in general | xcode) ;; *) die "--track must be general or xcode" ;; esac
+case "$DIR" in "~/"*) DIR="$HOME/${DIR#\~/}" ;; esac
+[ -x "$CLAUDE_BIN" ] || die "claude binary not found or not executable: $CLAUDE_BIN"
+
+# --- Guardrail: TARGET_DIR must be strictly inside ~/git/_agents/ ---
+AGENTS_ROOT="$(cd "$HOME/git/_agents" 2>/dev/null && pwd -P)" || die "missing $HOME/git/_agents"
+TARGET_DIR="$(cd "$DIR" 2>/dev/null && pwd -P)" || die "directory not found: $DIR"
+case "$TARGET_DIR" in "$AGENTS_ROOT"/?*) ;; *) die "--dir must be inside $AGENTS_ROOT/: $TARGET_DIR" ;; esac
+REL="${TARGET_DIR#"$AGENTS_ROOT"/}"
+RUN_ID="${REL%%/*}"
+case "$RUN_ID" in .* | *[!A-Za-z0-9._-]*) die "unsafe run id: $RUN_ID" ;; esac
+RUN_ROOT="$AGENTS_ROOT/${REL%%/*}"
+[ "${REL%%/*}" != xcode.lock ] || die "--dir must not be the xcode lock: $TARGET_DIR"
+
+if [ "$HAVE_PROMPT" = 0 ]; then
+  [ ! -t 0 ] || die "no --prompt given and stdin is a terminal"
+  PROMPT="$(cat)"
+fi
+[ -n "$PROMPT" ] || die "prompt is empty"
+
+# --- Xcode lock: one xcode-track run at a time ---
+LOCK="$AGENTS_ROOT/xcode.lock" OWN_LOCK=0
+cleanup() {
+  if [ "$OWN_LOCK" = 1 ] && [ "$(cat "$LOCK/pid" 2>/dev/null)" = "$$" ]; then rm -rf "$LOCK"; fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if [ "$TRACK" = xcode ]; then
+  if ! mkdir "$LOCK" 2>/dev/null; then
+    pid="$(cat "$LOCK/pid" 2>/dev/null || true)"
+    case "$pid" in '' | *[!0-9]*) die "xcode track busy: lock held by PID ${pid:-?} ($LOCK)" ;; esac
+    ! kill -0 "$pid" 2>/dev/null || die "xcode track busy: lock held by PID $pid ($LOCK)"
+    mv "$LOCK" "$LOCK.stale.$$" 2>/dev/null && rm -rf "$LOCK.stale.$$"
+    mkdir "$LOCK" 2>/dev/null || die "could not acquire $LOCK"
+  fi
+  OWN_LOCK=1; echo $$ >"$LOCK/pid"
+fi
+
+# --- Build the claude command ---
+CMD=() ALLOWED=() DISALLOWED=()
+COMMON=(-p --permission-mode auto --permission-prompts none --output-format json)
+[ -z "$SESSION_ID" ] || COMMON+=(--resume "$SESSION_ID")
+
+if [ "$TRACK" = general ]; then
+  read_list "$CONFIG_DIR/general/disallowed-tools.txt" DISALLOWED
+  CMD=(env -u CLAUDE_CONFIG_DIR "$CLAUDE_BIN" "${COMMON[@]}")
+else
+  mkdir -p "$RUN_ROOT/screenshots"
+  PLUGIN_DIR="$(xcrun mcpbridge run-agent plugin path --plugin-format claude)" || PLUGIN_DIR=""
+  [ -n "$PLUGIN_DIR" ] || die "could not resolve Xcode plugin dir"
+  read_list "$CONFIG_DIR/xcode/allowed-tools.txt" ALLOWED
+  read_list "$CONFIG_DIR/xcode/allowed-tools.headless.txt" ALLOWED
+  read_list "$CONFIG_DIR/xcode/disallowed-tools.txt" DISALLOWED
+  CMD=(env CLAUDE_CONFIG_DIR="$HOME/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig"
+    "$CLAUDE_BIN" "${COMMON[@]}"
+    --plugin-dir "$PLUGIN_DIR"
+    --mcp-config "$CONFIG_DIR/xcode/mcp-config.json"
+    --strict-mcp-config
+    --append-system-prompt-file "$CONFIG_DIR/xcode/append-system-prompt.md"
+    --add-dir "$RUN_ROOT/screenshots")
+fi
+[ ${#ALLOWED[@]} -eq 0 ] || CMD+=(--allowedTools "${ALLOWED[@]}")
+[ ${#DISALLOWED[@]} -eq 0 ] || CMD+=(--disallowedTools "${DISALLOWED[@]}")
+
+# --- Run claude in TARGET_DIR; no exec, so the EXIT trap can release the lock ---
+cd "$TARGET_DIR"
+set +e
+printf '%s' "$PROMPT" | caffeinate -i "${CMD[@]}"
+exit "${PIPESTATUS[1]}"

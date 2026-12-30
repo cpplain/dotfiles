@@ -16,5 +16,6 @@ private/fish/                        ~/.config/fish/
 private/git/                         ~/.config/git/
 private/zsh/                         ~/
 rubocop/                             ~/.config/rubocop/
+scripts/claude-run                   ~/.local/bin/claude-run when:personal
 scripts/link                         ~/.local/bin/dotlink
 zsh/                                 ~/
